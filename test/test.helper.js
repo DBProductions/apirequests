@@ -435,6 +435,29 @@ test('setCommonOutput', t => {
 /**
  * set outputs
  */
+test('setOutputs recognizes JSON with parameters without relaxing header assertions', t => {
+    const schema = Joi.object({ count: Joi.number().required() });
+    for (const contentType of ['application/json; charset=utf-8', ' Application/JSON ; charset=UTF-8; version=1 ']) {
+        const result = { headers: { 'content-type': contentType }, body: '{"count": 2}' };
+        const outputs = helper.setOutputs([
+            { task: { response: { data: { count: 2 } } }, result },
+            { task: { response: { schema: true, data: schema } }, result },
+            { task: { response: { data: { count: 3 } } }, result },
+            { task: { response: { headers: { contenttype: 'application/json' }, data: { count: 2 } } }, result }
+        ]);
+        t.deepEqual(outputs.map(item => item.output.pass), [true, true, false, false]);
+        t.deepEqual(outputs[3].output.msg, [`application/json is not equal ${contentType}`]);
+    }
+});
+
+test('setOutputs leaves other media types as text', t => {
+    for (const contentType of ['application/jsonp', 'application/problem+json', 'text/plain; charset=utf-8']) {
+        const result = { headers: { 'content-type': contentType }, body: '{"count": 2}' };
+        const [item] = helper.setOutputs([{ task: { response: { data: { count: 2 } } }, result }]);
+        t.false(item.output.pass, contentType);
+    }
+});
+
 test('setOutputs', t => {
     t.plan(4);
     let outputs;
